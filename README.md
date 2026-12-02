@@ -5,6 +5,22 @@
 ![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-yellow.svg)
 ![ADB](https://img.shields.io/badge/ADB-Android-red.svg)
 
+
+---
+
+<!-- =========================================================================
+     INDICATIVE HERO IMAGE PLACEHOLDER
+     Replace `docs/assets/hero_bbox_evidence.png` once generated.
+     Recommended visual: A zoomed-in crop of a scanned Commercial Invoice PDF
+     showing an HS/NGP code and mismatched total highlighted with a red
+     bounding box, paired with the deterministic audit alert card.
+     ========================================================================= -->
+<p align="center">
+  <img src="assets/photo.png" alt="Bounding-box evidence highlighting HS code 8413.70.21 on a commercial invoice PDF" width="820" />
+</p>
+
+---
+
 An intelligent, state-aware autonomous agent designed to play the traditional Tunisian card game **Chkobba** on Android devices. 
 
 Moving beyond simple automated scripts, this project implements a complete **Agentic AI architecture**. It "sees" the game via real-time computer vision, remembers every card played using absolute card counting, evaluates mathematical probabilities dynamically, and executes humanized actions on the device.

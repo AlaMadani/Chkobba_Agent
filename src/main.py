@@ -15,9 +15,13 @@ def active_wait(duration, adb, vision, memory, popup_flag):
     """
     end_time = time.time() + duration
     while time.time() < end_time:
-        if not popup_flag:
-            frame = adb.get_screen_frame()
-            if frame is not None:
+        frame = adb.get_screen_frame()
+        if frame is not None:
+            # Si un écran de fin de manche/partie apparaît, on interrompt l'attente immédiatement
+            if vision.detect_ui_state(frame) != "EN_JEU":
+                return popup_flag
+
+            if not popup_flag:
                 popup_data = vision.detect_cards(
                     frame, GameConfig.POPUP_ROI, conf=0.7, is_popup=True
                 )
@@ -39,6 +43,12 @@ def active_wait(duration, adb, vision, memory, popup_flag):
 
 class ChkobbaMemory:
     def __init__(self):
+        self.cartes_sorties = []
+        self.my_score_pile = []
+        self.opponent_score_pile = []
+
+    def reset(self):
+        """Remet la mémoire à zéro (nouvelle manche ou nouvelle partie)."""
         self.cartes_sorties = []
         self.my_score_pile = []
         self.opponent_score_pile = []
@@ -76,9 +86,7 @@ class ChkobbaMemory:
             print(
                 "🔄 [MÉMOIRE] 40 cartes jouées ! Nouvelle manche détectée, remise à zéro."
             )
-            self.cartes_sorties = []
-            self.my_score_pile = []
-            self.opponent_score_pile = []
+            self.reset()
 
     def get_game_state(self):
         """Calcule l'état exact global ET l'état des possessions pour l'heuristique"""
@@ -117,7 +125,9 @@ class ChkobbaMemory:
 
 def main():
     print("🚀 Démarrage du Bot Chkobba Autonome (Version Agentic AI)...")
-    adb = ADBController(device_id="")  # Laissez vide s'il y a un seul appareil connecté
+    adb = ADBController(
+        device_id=None
+    )  # Mettez votre device_id si plusieurs appareils sont connectés
     vision = VisionDetector()
 
     # Initialisation de la mémoire structurée
@@ -139,7 +149,40 @@ def main():
             )
             continue
 
-        # 2. State Check : Est-ce mon tour ?
+        # ---------------------------------------------------------
+        # 2. NAVIGATION AUTOMATIQUE (MENUS & FINS DE MANCHE/PARTIE)
+        # ---------------------------------------------------------
+        ui_state = vision.detect_ui_state(frame)
+
+        if ui_state == "MENU_COMMENCER":
+            print("▶️ Écran d'accueil détecté : Clic sur COMMENCER...")
+            memory.reset()
+            popup_deja_lu_ce_tour = False
+            adb.action_commencer(GameConfig.BTN_COMMENCER_X, GameConfig.BTN_COMMENCER_Y)
+            time.sleep(5)
+            continue
+
+        elif ui_state == "FIN_MANCHE":
+            print("🔄 Fin de manche détectée : Clic sur Jarya jdida !...")
+            memory.reset()
+            popup_deja_lu_ce_tour = False
+            adb.action_jarya_jdida(
+                GameConfig.BTN_JARYA_JDIDA_X, GameConfig.BTN_JARYA_JDIDA_Y
+            )
+            time.sleep(3)
+            continue
+
+        elif ui_state == "FIN_PARTIE":
+            print("🏁 Fin de partie détectée : Clic sur Quitter...")
+            memory.reset()
+            popup_deja_lu_ce_tour = False
+            adb.action_quitter_partie(
+                GameConfig.BTN_QUITTER_PARTIE_X, GameConfig.BTN_QUITTER_PARTIE_Y
+            )
+            time.sleep(3)
+            continue
+
+        # 3. State Check : Est-ce mon tour ?
         is_my_turn = vision.is_my_turn(frame)
 
         # ---------------------------------------------------------
@@ -175,7 +218,7 @@ def main():
         # --- C'EST NOTRE TOUR ---
         print("🟢 C'est notre tour ! Analyse de la table en cours...")
 
-        # 3. Vision YOLO : Extraire les cartes de la table et de la main
+        # 4. Vision YOLO : Extraire les cartes de la table et de la main
         hand_data = vision.detect_cards(frame, GameConfig.HAND_ROI)
         table_data = vision.detect_cards(frame, GameConfig.TABLE_ROI)
 
@@ -200,7 +243,7 @@ def main():
             )
             continue
 
-        # 4. Think : Calculer le meilleur coup avec l'Heuristique + Mémoire
+        # 5. Think : Calculer le meilleur coup avec l'Heuristique + Mémoire
         best_move = DecisionMaker.get_best_move(
             my_hand,
             table_cards,
@@ -216,7 +259,7 @@ def main():
             )
             continue
 
-        # 5. Act : Exécuter les clics via ADB
+        # 6. Act : Exécuter les clics via ADB
         action = best_move["action"]
         played_card_obj = best_move["play_card"]
         card_xy = next((d for d in hand_data if d["card"] == played_card_obj), None)
